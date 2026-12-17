@@ -1,0 +1,48 @@
+import re
+
+FAQ = {
+    "what is an ai model":
+        "An AI model is a program trained on large amounts of data to recognise "
+        "patterns and make predictions or generate content. Examples include "
+        "image classifiers, chatbots and recommendation systems.",
+    "what is the difference between a compiler and an interpreter":
+        "A compiler translates the whole program into machine code before it runs, "
+        "so execution is fast. An interpreter translates and runs the program line "
+        "by line, so it is slower but easier to debug.",
+    "what is a rest api":
+        "A REST API lets programs communicate over HTTP using standard methods "
+        "such as GET, POST, PUT and DELETE. Each URL represents a resource, and "
+        "data is usually exchanged as JSON.",
+    "what is the difference between an abstract class and an interface in java":
+        "An abstract class can have fields, constructors and both abstract and "
+        "concrete methods, and a class can extend only one. An interface defines "
+        "a contract of methods, and a class can implement many interfaces.",
+    "explain polymorphism with a simple java example":
+        "Polymorphism means one interface, many forms. Example: Animal a = new Dog(); "
+        "a.sound(); calls Dog's sound() at run time even though the variable type "
+        "is Animal. This is method overriding.",
+    "what is the difference between == and equals in java":
+        "== compares references (whether two variables point to the same object). "
+        "equals() compares the contents of the objects, for example two Strings "
+        "with the same characters.",
+    "what is the difference between a microcontroller and a microprocessor":
+        "A microprocessor is only the CPU and needs external memory and I/O chips. "
+        "A microcontroller has the CPU, memory and I/O peripherals on one chip, "
+        "which makes it suitable for embedded systems.",
+    "what is pwm and where is it used":
+        "PWM (Pulse Width Modulation) switches a digital signal on and off quickly "
+        "and varies the on-time (duty cycle) to control average power. It is used "
+        "for motor speed control, LED dimming and servo positioning.",
+}
+
+
+def _clean(text):
+    return re.sub(r"[^a-z0-9 ]", "", text.lower()).strip()
+
+
+def find_answer(question):
+    q = _clean(question)
+    for key, answer in FAQ.items():
+        if q == key or key in q or q in key and len(q) > 10:
+            return answer
+    return None
