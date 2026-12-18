@@ -21,6 +21,11 @@ def home():
     return render_template("studio.html")
 
 
+@app.route("/workspace")
+def workspace():
+    return render_template("workspace.html")
+
+
 @app.route("/ask", methods=["POST"])
 def ask():
     data = request.get_json(silent=True) or {}
