@@ -18,7 +18,7 @@ MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite")
 
 @app.route("/")
 def home():
-    return render_template("world.html")
+    return render_template("radical.html")
 
 
 @app.route("/ask", methods=["POST"])
