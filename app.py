@@ -1,4 +1,5 @@
 """Student Doubt Assistant - Flask web app that sends a student's question to the Gemini API."""
+import json
 import os
 import traceback
 
@@ -24,6 +25,48 @@ def home():
 @app.route("/workspace")
 def workspace():
     return render_template("workspace.html")
+
+
+@app.route("/quiz")
+def quiz():
+    return render_template("quiz.html")
+
+
+@app.route("/generate-quiz", methods=["POST"])
+def generate_quiz():
+    data = request.get_json(silent=True) or {}
+    topic = (data.get("topic") or "").strip()
+    difficulty = (data.get("difficulty") or "Medium").strip()
+    count = int(data.get("count") or 5)
+    if not topic:
+        return jsonify({"error": "Please enter a subject or topic."}), 400
+    if count not in (5, 10, 15):
+        return jsonify({"error": "Choose 5, 10, or 15 questions."}), 400
+    try:
+        from google import genai
+        client = genai.Client(api_key=os.environ["GEMINI_API_KEY"])
+        prompt = ("Create a multiple-choice academic quiz as strict JSON only. "
+                  "Return an object with a questions array. Each item must contain "
+                  "question (string), options (array of exactly four strings), "
+                  "answer (zero-based integer 0-3), and explanation (string). "
+                  f"Topic: {topic}. Difficulty: {difficulty}. Number of questions: {count}.")
+        response = client.models.generate_content(model=MODEL, contents=prompt)
+        raw = (response.text or "").strip().replace("```json", "").replace("```", "").strip()
+        payload = json.loads(raw)
+        questions = payload.get("questions", [])
+        if len(questions) != count or any(
+            not isinstance(q.get("question"), str)
+            or not isinstance(q.get("options"), list) or len(q["options"]) != 4
+            or q.get("answer") not in (0, 1, 2, 3)
+            for q in questions
+        ):
+            raise ValueError("The AI returned an invalid quiz structure.")
+        return jsonify({"questions": questions})
+    except json.JSONDecodeError:
+        return jsonify({"error": "The AI returned an unreadable quiz. Please try again."}), 502
+    except Exception:
+        traceback.print_exc()
+        return jsonify({"error": "The quiz service is not available right now. Please try again."}), 502
 
 
 @app.route("/ask", methods=["POST"])
