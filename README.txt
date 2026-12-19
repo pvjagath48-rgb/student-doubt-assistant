@@ -8,6 +8,9 @@ Student Doubt Assistant (free Gemini API)
 The default model is gemini-3.5-flash-lite. To override it, set a supported model name:
    $env:GEMINI_MODEL = "gemini-3.5-flash-lite"
 
+AI PDF Learning Studio
+The landing page now includes the PDF Learning Studio at `/`. Upload text-based PDFs up to 20 MB to get page-by-page extraction, a structured overview, local keyword retrieval, grounded Gemini answers with page citations, a page reader, summaries, PDF quizzes, flashcards, and exam-preparation material. Documents are kept in temporary server memory for the active browser session and can be deleted from the Studio. Scanned PDFs are detected and reported as requiring OCR; no unsupported OCR claim is made.
+
 Optional .env file support: install python-dotenv with
    python -m pip install python-dotenv
 Then add GEMINI_API_KEY=your_key to a local .env file. Keep the file private and do not commit it.
