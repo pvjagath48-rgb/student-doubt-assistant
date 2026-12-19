@@ -8,8 +8,7 @@ Student Doubt Assistant (free Gemini API)
 The default model is gemini-3.5-flash-lite. To override it, set a supported model name:
    $env:GEMINI_MODEL = "gemini-3.5-flash-lite"
 
-AI PDF Learning Studio
-The landing page now includes the PDF Learning Studio at `/`. Upload text-based PDFs up to 20 MB to get page-by-page extraction, a structured overview, local keyword retrieval, grounded Gemini answers with page citations, a page reader, summaries, PDF quizzes, flashcards, and exam-preparation material. Documents are kept in temporary server memory for the active browser session and can be deleted from the Studio. Scanned PDFs are detected and reported as requiring OCR; no unsupported OCR claim is made.
+VEYRA includes a cinematic learning command centre, Gemini-backed question answering, quiz generation and evaluation, study-material generation, flashcards, study planning, and browser-local learning insights. No account is required; local activity stays in the current browser.
 
 Optional .env file support: install python-dotenv with
    python -m pip install python-dotenv
