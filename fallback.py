@@ -1,6 +1,10 @@
 import re
 
 FAQ = {
+    "what is an ai":
+        "Artificial intelligence (AI) is the ability of a computer system to perform "
+        "tasks that usually require human intelligence, such as understanding language, "
+        "recognising patterns, learning from data and making decisions.",
     "what is an ai model":
         "An AI model is a program trained on large amounts of data to recognise "
         "patterns and make predictions or generate content. Examples include "

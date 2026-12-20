@@ -4,6 +4,8 @@ import os
 import traceback
 from flask import Flask, jsonify, render_template, request
 
+from fallback import find_answer
+
 try:
     from dotenv import load_dotenv
     load_dotenv()
@@ -22,6 +24,12 @@ def _client():
     if not key:
         raise RuntimeError("GEMINI_API_KEY is not configured.")
     return genai.Client(api_key=key)
+
+
+def _missing_key_error():
+    return jsonify({
+        "error": "AI is not configured. Add GEMINI_API_KEY to your .env file and restart the app."
+    }), 503
 
 
 @app.route("/")
@@ -47,6 +55,11 @@ def ask():
         return jsonify({"error": "Please type a question."}), 400
     if len(question) > MAX_LEN:
         return jsonify({"error": "Question is too long. Please keep it under 1000 characters."}), 400
+    if not os.environ.get("GEMINI_API_KEY"):
+        local_answer = find_answer(question)
+        if local_answer:
+            return jsonify({"answer": local_answer, "offline": True})
+        return _missing_key_error()
     try:
         response = _client().models.generate_content(
             model=MODEL,
@@ -56,7 +69,13 @@ def ask():
         return jsonify({"answer": response.text or "No answer returned."})
     except Exception:
         traceback.print_exc()
-        return jsonify({"error": "The AI service is not available right now. Please try again."}), 502
+        # Keep the app useful during local development and when the API key is
+        # temporarily unavailable. The fallback only answers entries explicitly
+        # covered by fallback.py; unknown questions still get a clear setup error.
+        local_answer = find_answer(question)
+        if local_answer:
+            return jsonify({"answer": local_answer, "offline": True})
+        return jsonify({"error": "The AI service is temporarily unavailable. Please try again."}), 502
 
 
 @app.route("/generate-quiz", methods=["POST"])
@@ -72,6 +91,8 @@ def generate_quiz():
         return jsonify({"error": "Please enter a subject or topic."}), 400
     if count not in (5, 10, 15, 20):
         return jsonify({"error": "Choose 5, 10, 15, or 20 questions."}), 400
+    if not os.environ.get("GEMINI_API_KEY"):
+        return _missing_key_error()
     try:
         prompt = ("Create a multiple-choice academic quiz as strict JSON only. Return an object with a questions array. "
                   "Each item must contain question (string), options (array of exactly four strings), "
