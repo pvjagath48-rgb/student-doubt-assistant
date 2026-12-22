@@ -1,6 +1,14 @@
 import re
 
 FAQ = {
+    "what is the difference between gdp and per capita income":
+        "GDP (gross domestic product) is the total market value of all final goods "
+        "and services produced within a country during a period. Per capita income "
+        "is the average income per person, usually calculated by dividing a country's "
+        "national income by its population. GDP measures the size of an economy, "
+        "while per capita income gives a rough indication of the average standard of "
+        "living. A country can have a high GDP but a lower per capita income if its "
+        "population is large.",
     "what is an ai":
         "Artificial intelligence (AI) is the ability of a computer system to perform "
         "tasks that usually require human intelligence, such as understanding language, "

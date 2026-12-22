@@ -18,9 +18,14 @@ MAX_LEN = 1000
 MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite")
 
 
+def _api_key():
+    """Return a usable API key, treating blank environment values as missing."""
+    return (os.environ.get("GEMINI_API_KEY") or "").strip()
+
+
 def _client():
     from google import genai
-    key = os.environ.get("GEMINI_API_KEY")
+    key = _api_key()
     if not key:
         raise RuntimeError("GEMINI_API_KEY is not configured.")
     return genai.Client(api_key=key)
@@ -55,7 +60,7 @@ def ask():
         return jsonify({"error": "Please type a question."}), 400
     if len(question) > MAX_LEN:
         return jsonify({"error": "Question is too long. Please keep it under 1000 characters."}), 400
-    if not os.environ.get("GEMINI_API_KEY"):
+    if not _api_key():
         local_answer = find_answer(question)
         if local_answer:
             return jsonify({"answer": local_answer, "offline": True})
@@ -91,7 +96,7 @@ def generate_quiz():
         return jsonify({"error": "Please enter a subject or topic."}), 400
     if count not in (5, 10, 15, 20):
         return jsonify({"error": "Choose 5, 10, 15, or 20 questions."}), 400
-    if not os.environ.get("GEMINI_API_KEY"):
+    if not _api_key():
         return _missing_key_error()
     try:
         prompt = ("Create a multiple-choice academic quiz as strict JSON only. Return an object with a questions array. "
