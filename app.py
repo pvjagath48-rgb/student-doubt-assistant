@@ -1,14 +1,14 @@
 """VEYRA — an AI learning environment backed by Gemini."""
 import json
 import os
-import traceback
+from pathlib import Path
 from flask import Flask, jsonify, render_template, request
 
 from fallback import find_answer
 
 try:
     from dotenv import load_dotenv
-    load_dotenv()
+    load_dotenv(Path(__file__).with_name(".env"), override=True, encoding="utf-8-sig")
 except ImportError:
     pass
 
@@ -19,8 +19,15 @@ MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite")
 
 
 def _api_key():
-    """Return a usable API key, treating blank environment values as missing."""
-    return (os.environ.get("GEMINI_API_KEY") or "").strip()
+    """Return a usable API key, treating blank and placeholder values as missing."""
+    value = (os.environ.get("GEMINI_API_KEY") or "").strip()
+    placeholders = {"paste_your_key_here", "your_key", "your_api_key", "your-api-key", "your key", "gemini_api_key", "<your-api-key>"}
+    lowered = value.lower()
+    if (not value or lowered in placeholders or lowered.startswith(("your_", "your-"))
+            or "your api key" in lowered or lowered.startswith("replace_me")
+            or (value.startswith("<") and value.endswith(">"))):
+        return ""
+    return value
 
 
 def _client():
@@ -32,9 +39,7 @@ def _client():
 
 
 def _missing_key_error():
-    return jsonify({
-        "error": "AI is not configured. Add GEMINI_API_KEY to your .env file and restart the app."
-    }), 503
+    return jsonify({"error": "The AI service is not available right now. Please try again."}), 502
 
 
 @app.route("/")
@@ -54,46 +59,56 @@ def quiz():
 
 @app.route("/ask", methods=["POST"])
 def ask():
-    data = request.get_json(silent=True) or {}
-    question = (data.get("question") or "").strip()
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        data = {}
+    question_value = data.get("question")
+    question = question_value.strip() if isinstance(question_value, str) else ""
+    instruction_value = data.get("instruction")
+    instruction = instruction_value.strip() if isinstance(instruction_value, str) else ""
     if not question:
         return jsonify({"error": "Please type a question."}), 400
     if len(question) > MAX_LEN:
         return jsonify({"error": "Question is too long. Please keep it under 1000 characters."}), 400
+    if len(instruction) > 500:
+        return jsonify({"error": "Instruction is too long. Please keep it under 500 characters."}), 400
     if not _api_key():
         local_answer = find_answer(question)
         if local_answer:
             return jsonify({"answer": local_answer, "offline": True})
         return _missing_key_error()
     try:
+        contents = ("You are VEYRA, a careful and encouraging tutor. Explain clearly, use headings when useful, "
+                    "and keep the answer concise unless the student asks for depth.\n\n")
+        if instruction:
+            contents += f"Additional context: {instruction}\n\n"
+        contents += question
         response = _client().models.generate_content(
             model=MODEL,
-            contents=("You are VEYRA, a careful and encouraging tutor. Explain clearly, use headings when useful, "
-                      "and keep the answer concise unless the student asks for depth.\n\n" + question),
+            contents=contents,
         )
         return jsonify({"answer": response.text or "No answer returned."})
     except Exception:
-        traceback.print_exc()
-        # Keep the app useful during local development and when the API key is
-        # temporarily unavailable. The fallback only answers entries explicitly
-        # covered by fallback.py; unknown questions still get a clear setup error.
-        local_answer = find_answer(question)
-        if local_answer:
-            return jsonify({"answer": local_answer, "offline": True})
-        return jsonify({"error": "The AI service is temporarily unavailable. Please try again."}), 502
+        return jsonify({"error": "The AI service is not available right now. Please try again."}), 502
 
 
 @app.route("/generate-quiz", methods=["POST"])
 def generate_quiz():
-    data = request.get_json(silent=True) or {}
-    topic = (data.get("topic") or "").strip()
-    difficulty = (data.get("difficulty") or "Medium").strip()
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        data = {}
+    topic_value = data.get("topic")
+    topic = topic_value.strip() if isinstance(topic_value, str) else ""
+    difficulty_value = data.get("difficulty")
+    difficulty = difficulty_value.strip() if isinstance(difficulty_value, str) and difficulty_value.strip() else "Medium"
     try:
         count = int(data.get("count") or 5)
     except (TypeError, ValueError):
         count = 0
     if not topic:
         return jsonify({"error": "Please enter a subject or topic."}), 400
+    if len(topic) > MAX_LEN:
+        return jsonify({"error": "Topic is too long. Please keep it under 1000 characters."}), 400
     if count not in (5, 10, 15, 20):
         return jsonify({"error": "Choose 5, 10, 15, or 20 questions."}), 400
     if not _api_key():
@@ -103,7 +118,12 @@ def generate_quiz():
                   "Each item must contain question (string), options (array of exactly four strings), "
                   "answer (zero-based integer 0-3), and explanation (string). "
                   f"Topic: {topic}. Difficulty: {difficulty}. Number of questions: {count}.")
-        raw = (_client().models.generate_content(model=MODEL, contents=prompt).text or "").strip()
+        from google.genai import types
+        raw = (_client().models.generate_content(
+            model=MODEL,
+            contents=prompt,
+            config=types.GenerateContentConfig(response_mime_type="application/json"),
+        ).text or "").strip()
         payload = json.loads(raw.replace("```json", "").replace("```", "").strip())
         questions = payload.get("questions", [])
         valid = len(questions) == count and all(
@@ -117,7 +137,6 @@ def generate_quiz():
     except json.JSONDecodeError:
         return jsonify({"error": "The AI returned an unreadable quiz. Please try again."}), 502
     except Exception:
-        traceback.print_exc()
         return jsonify({"error": "The quiz service is not available right now. Please try again."}), 502
 
 

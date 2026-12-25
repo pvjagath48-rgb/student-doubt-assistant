@@ -57,12 +57,9 @@ FAQ = {
 
 
 def _clean(text):
-    return re.sub(r"[^a-z0-9 ]", "", text.lower()).strip()
+    return re.sub(r"\s+", " ", re.sub(r"[^a-z0-9= ]", "", text.lower())).strip()
 
 
 def find_answer(question):
     q = _clean(question)
-    for key, answer in FAQ.items():
-        if q == key or key in q or q in key and len(q) > 10:
-            return answer
-    return None
+    return FAQ.get(q)
