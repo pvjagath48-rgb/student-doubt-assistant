@@ -21,7 +21,7 @@ MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite")
 
 def _api_key():
     """Return a usable API key, treating blank and placeholder values as missing."""
-    value = (os.environ.get("GEMINI_API_KEY") or "").strip()
+    value = (os.environ.get("GEMINI_API_KEY") or os.environ.get("Gemini_API_Key") or "").strip()
     placeholders = {"paste_your_key_here", "your_key", "your_api_key", "your-api-key", "your key", "gemini_api_key", "<your-api-key>"}
     lowered = value.lower()
     if (not value or lowered in placeholders or lowered.startswith(("your_", "your-"))
