@@ -1,6 +1,7 @@
 """VEYRA — an AI learning environment backed by Gemini."""
 import json
 import os
+import traceback
 from pathlib import Path
 from flask import Flask, jsonify, render_template, request
 
@@ -88,8 +89,24 @@ def ask():
             contents=contents,
         )
         return jsonify({"answer": response.text or "No answer returned."})
-    except Exception:
-        return jsonify({"error": "The AI service is not available right now. Please try again."}), 502
+    except Exception as e:
+        traceback.print_exc()
+        local_answer = find_answer(question)
+        if local_answer:
+            return jsonify({"answer": local_answer, "offline": True})
+
+        code = getattr(e, "code", None)
+        reasons = {
+            400: "Gemini rejected the request. Check that your API key is correct.",
+            401: "The API key is not valid. Create a new key.",
+            403: "This API key is not allowed to use Gemini. Create a new key.",
+            404: "The model was not found. Check GEMINI_MODEL.",
+            429: "Usage limit reached. Wait a while and try again.",
+            500: "Gemini had a server error. Try again.",
+            503: "Gemini is busy. Try again in a minute.",
+        }
+        reason = reasons.get(code, "Could not connect. Check your internet and the terminal.")
+        return jsonify({"error": f"{reason} ({code or type(e).__name__})"}), 502
 
 
 @app.route("/generate-quiz", methods=["POST"])
