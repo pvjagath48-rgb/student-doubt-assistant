@@ -1,4 +1,5 @@
 import re
+from difflib import SequenceMatcher
 
 FAQ = {
     "difference between gdp and per capita income":
@@ -62,4 +63,18 @@ def _clean(text):
 
 def find_answer(question):
     q = _clean(question)
-    return FAQ.get(q)
+    exact = FAQ.get(q)
+    if exact:
+        return exact
+
+    # The offline answers should still help when a student makes a small typo.
+    # This is especially useful when the remote model is unavailable.
+    best_key = None
+    best_ratio = 0.0
+    for key in FAQ:
+        ratio = SequenceMatcher(None, q, key).ratio()
+        if ratio > best_ratio:
+            best_key, best_ratio = key, ratio
+    if best_key and best_ratio >= 0.86:
+        return FAQ[best_key]
+    return None

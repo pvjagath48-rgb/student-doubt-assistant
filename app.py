@@ -1,7 +1,7 @@
 """VEYRA — an AI learning environment backed by Gemini."""
 import json
 import os
-import traceback
+from functools import lru_cache
 from pathlib import Path
 from flask import Flask, jsonify, render_template, request
 
@@ -16,6 +16,8 @@ except ImportError:
 app = Flask(__name__)
 app.secret_key = os.environ.get("VEYRA_SECRET_KEY", "veyra-local-learning-studio")
 MAX_LEN = 1000
+# Keep the model configurable, but use the current Flash-Lite model by default.
+# Older 2.5 models can return 404 for newer API projects.
 MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite")
 
 
@@ -31,7 +33,13 @@ def _api_key():
     return value
 
 
+@lru_cache(maxsize=1)
 def _client():
+    """Create one reusable Gemini client per worker process.
+
+    Creating a client for every request can leave the SDK's shared HTTP
+    transport closed while the next request is still trying to use it.
+    """
     from google import genai
     key = _api_key()
     if not key:
@@ -41,6 +49,17 @@ def _client():
 
 def _missing_key_error():
     return jsonify({"error": "The AI service is not available right now. Please try again."}), 502
+
+
+def _generate(model, contents):
+    """Generate content and recover once from a stale SDK transport."""
+    try:
+        return _client().models.generate_content(model=model, contents=contents)
+    except RuntimeError as error:
+        if "client has been closed" not in str(error).lower():
+            raise
+        _client.cache_clear()
+        return _client().models.generate_content(model=model, contents=contents)
 
 
 @app.route("/")
@@ -84,13 +103,24 @@ def ask():
         if instruction:
             contents += f"Additional context: {instruction}\n\n"
         contents += question
-        response = _client().models.generate_content(
-            model=MODEL,
-            contents=contents,
-        )
+        response = None
+        models = [MODEL]
+        if MODEL != "gemini-3.5-flash-lite":
+            models.append("gemini-3.5-flash-lite")
+        for model in models:
+            try:
+                response = _generate(model, contents)
+                break
+            except Exception as error:
+                # Some API keys cannot access older models even though the
+                # model name is recognized. Try the current model instead.
+                if getattr(error, "code", None) != 404:
+                    raise
+        if response is None:
+            raise RuntimeError(f"No supported Gemini model found: {', '.join(models)}")
         return jsonify({"answer": response.text or "No answer returned."})
     except Exception as e:
-        traceback.print_exc()
+        app.logger.exception("Gemini request failed")
         local_answer = find_answer(question)
         if local_answer:
             return jsonify({"answer": local_answer, "offline": True})
